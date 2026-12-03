@@ -1,0 +1,1626 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simulador Técnico — Perfil de Rampa de Garagem</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap"
+        rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Estilos específicos para interação técnica SVG e cursores */
+        body {
+            background-color: #f8fafc;
+            color: #0f172a;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .blueprint-bg {
+            background-color: #ffffff;
+            background-image:
+                linear-gradient(to right, rgba(226, 232, 240, 0.55) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(226, 232, 240, 0.55) 1px, transparent 1px);
+            background-size: 20px 20px;
+        }
+
+        .drag-handle {
+            cursor: ew-resize;
+            transition: transform 0.15s ease;
+        }
+
+        .drag-handle:hover {
+            filter: brightness(1.1);
+        }
+
+        .car-handle {
+            cursor: grab;
+        }
+
+        .car-handle:active {
+            cursor: grabbing;
+        }
+
+        /* Custom range slider */
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            background: transparent;
+            cursor: pointer;
+        }
+
+        input[type="range"]::-webkit-slider-runnable-track {
+            height: 8px;
+            border-radius: 999px;
+            background: #e2e8f0;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            margin-top: -6px;
+            background-color: #0284c7;
+            height: 20px;
+            width: 20px;
+            border-radius: 50%;
+            border: 2px solid #ffffff;
+            box-shadow: 0 2px 5px rgba(15, 23, 42, 0.25);
+            transition: transform 0.1s ease, background-color 0.15s ease;
+        }
+
+        input[type="range"]::-webkit-slider-thumb:hover {
+            background-color: #0369a1;
+            transform: scale(1.1);
+        }
+
+        input[type="range"].amber-slider::-webkit-slider-thumb {
+            background-color: #d97706;
+        }
+
+        input[type="range"].amber-slider::-webkit-slider-thumb:hover {
+            background-color: #b45309;
+        }
+
+        input[type="range"].emerald-slider::-webkit-slider-thumb {
+            background-color: #059669;
+        }
+    </style>
+</head>
+
+<body class="min-h-screen flex flex-col">
+
+    <!-- Cabeçalho Técnico -->
+    <header class="bg-slate-900 text-white border-b border-slate-800 shadow-sm">
+        <div
+            class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <div
+                    class="w-10 h-10 rounded-xl bg-sky-600/20 border border-sky-500/40 flex items-center justify-center text-sky-400 shrink-0">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 21h18M3 10h10v11M13 14l8-4v11" />
+                    </svg>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="text-lg sm:text-xl font-bold tracking-tight">Simulador de Perfil de Rampa</h1>
+                        <span
+                            class="hidden md:inline-flex items-center px-2 py-0.5 rounded-md text-xs font-mono font-medium bg-sky-500/20 text-sky-300 border border-sky-500/30">CORTE
+                            LONGITUDINAL</span>
+                    </div>
+                    <p class="text-xs sm:text-sm text-slate-400">Análise geométrica da relação entre comprimento da
+                        rampa, declive e altura livre ao teto da garagem</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2 self-start sm:self-auto">
+                <button id="btnReset" type="button"
+                    class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 active:bg-slate-600 text-slate-100 text-xs sm:text-sm font-medium border border-slate-700 transition shadow-sm">
+                    <svg class="w-4 h-4 text-sky-400" fill="none" stroke="currentColor" stroke-width="2"
+                        viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round"
+                            d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                    </svg>
+                    <span>Repor Caso Atual <span class="font-mono text-sky-300">(c2 = 2,44 m)</span></span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Conteúdo Principal -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 space-y-5">
+
+        <!-- Cartões de Indicadores (KPIs) -->
+        <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+            <!-- KPI 1: Altura Livre na Entrada -->
+            <div id="cardClearance"
+                class="rounded-2xl bg-white p-4 border-2 border-amber-400 shadow-sm transition-colors">
+                <div class="flex items-center justify-between mb-1">
+                    <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Altura Livre na
+                        Entrada</span>
+                    <span id="badgeClearance"
+                        class="px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800">Atenção</span>
+                </div>
+                <div class="flex items-baseline gap-2">
+                    <span id="kpiClearanceCm" class="text-2xl sm:text-3xl font-bold font-mono text-slate-900">165,0
+                        cm</span>
+                    <span id="kpiClearanceM" class="text-sm font-mono text-slate-500">(1,65 m)</span>
+                </div>
+                <p id="descClearance" class="text-xs text-slate-600 mt-1.5">Distância vertical entre a rampa e a laje do
+                    teto na porta da garagem.</p>
+            </div>
+
+            <!-- KPI 2: Declive da Rampa -->
+            <div id="cardSlope" class="rounded-2xl bg-white p-4 border-2 border-rose-300 shadow-sm transition-colors">
+                <div class="flex items-center justify-between mb-1">
+                    <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Declive da Rampa</span>
+                    <span id="badgeSlope"
+                        class="px-2 py-0.5 rounded-full text-xs font-semibold bg-rose-100 text-rose-800">Muito
+                        Íngreme</span>
+                </div>
+                <div class="flex items-baseline gap-2">
+                    <span id="kpiSlopePct" class="text-2xl sm:text-3xl font-bold font-mono text-slate-900">24,57%</span>
+                    <span id="kpiSlopeDeg" class="text-sm font-mono text-slate-500">(13,81°)</span>
+                </div>
+                <p id="descSlope" class="text-xs text-slate-600 mt-1.5">Limite regulamentar habitual: 15% a 20% máximo.
+                </p>
+            </div>
+
+            <!-- KPI 3: Comprimento Interior (c2) -->
+            <div class="rounded-2xl bg-white p-4 border border-slate-200 shadow-sm">
+                <div class="flex items-center justify-between mb-1">
+                    <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Comp. Interior
+                        (c2)</span>
+                    <span
+                        class="px-2 py-0.5 rounded-full text-xs font-mono font-medium bg-sky-50 text-sky-700 border border-sky-200">Variável</span>
+                </div>
+                <div class="flex items-baseline gap-2">
+                    <span id="kpiC2" class="text-2xl sm:text-3xl font-bold font-mono text-sky-700">2,89 m</span>
+                    <span id="kpiC2Cm" class="text-sm font-mono text-slate-500">(289 cm)</span>
+                </div>
+                <p class="text-xs text-slate-600 mt-1.5">Comprimento ocupado pela rampa dentro da garagem.</p>
+            </div>
+
+            <!-- KPI 4: Comprimento Total e Desnível -->
+            <div class="rounded-2xl bg-white p-4 border border-slate-200 shadow-sm">
+                <div class="flex items-center justify-between mb-1">
+                    <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Comprimento Total
+                        (L)</span>
+                    <span
+                        class="px-2 py-0.5 rounded-full text-xs font-mono font-medium bg-slate-100 text-slate-700">Ext:
+                        2,93 m</span>
+                </div>
+                <div class="flex items-baseline gap-2">
+                    <span id="kpiLTotal" class="text-2xl sm:text-3xl font-bold font-mono text-slate-900">5,82 m</span>
+                    <span id="kpiDrop" class="text-xs font-mono text-slate-500">Desnível: 143 cm</span>
+                </div>
+                <p class="text-xs text-slate-600 mt-1.5">Soma do troço exterior (2,93 m) com o troço interior (c2).</p>
+            </div>
+        </section>
+
+        <!-- Área Principal: Desenho Técnico Interativo + Painel de Controlo -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+            <!-- Coluna Esquerda (8 cols): Desenho Técnico Interativo SVG -->
+            <div
+                class="lg:col-span-8 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
+                <div
+                    class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex items-center gap-2">
+                        <span class="w-2.5 h-2.5 rounded-full bg-sky-500 animate-pulse"></span>
+                        <h2 class="text-sm font-semibold text-slate-800">Esquema Técnico Interativo (Escala
+                            Proporcional)</h2>
+                    </div>
+                    <span class="text-xs text-slate-500 bg-white px-2.5 py-1 rounded-lg border border-slate-200">
+                        Arraste o círculo azul <strong class="text-sky-700">●</strong> no chão da garagem para alterar o
+                        comprimento
+                    </span>
+                </div>
+
+                <!-- Contentor SVG Responsivo -->
+                <div class="relative w-full blueprint-bg select-none touch-none">
+                    <svg id="rampSvg" viewBox="-300 0 1680 440" class="w-full h-auto block"
+                        aria-label="Desenho técnico do corte da rampa de garagem">
+                        <defs>
+                            <!-- Padrão de hachura para betão / terreno -->
+                            <pattern id="hatchConcrete" width="10" height="10" patternTransform="rotate(45 0 0)"
+                                patternUnits="userSpaceOnUse">
+                                <line x1="0" y1="0" x2="0" y2="10" stroke="#cbd5e1" stroke-width="1.5" />
+                            </pattern>
+                            <pattern id="hatchEarth" width="12" height="12" patternTransform="rotate(-45 0 0)"
+                                patternUnits="userSpaceOnUse">
+                                <line x1="0" y1="0" x2="0" y2="12" stroke="#e2e8f0" stroke-width="2" />
+                            </pattern>
+                            <!-- Setas de cota -->
+                            <marker id="arrowStart" viewBox="0 0 10 10" refX="2" refY="5" markerWidth="6"
+                                markerHeight="6" orient="auto">
+                                <path d="M 10 1 L 0 5 L 10 9 z" fill="#475569" />
+                            </marker>
+                            <marker id="arrowEnd" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6"
+                                orient="auto">
+                                <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569" />
+                            </marker>
+                            <marker id="arrowBlueStart" viewBox="0 0 10 10" refX="2" refY="5" markerWidth="6"
+                                markerHeight="6" orient="auto">
+                                <path d="M 10 1 L 0 5 L 10 9 z" fill="#0284c7" />
+                            </marker>
+                            <marker id="arrowBlueEnd" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6"
+                                markerHeight="6" orient="auto">
+                                <path d="M 0 1 L 10 5 L 0 9 z" fill="#0284c7" />
+                            </marker>
+                            <marker id="arrowClearanceStart" viewBox="0 0 10 10" refX="2" refY="5" markerWidth="6"
+                                markerHeight="6" orient="auto">
+                                <path d="M 10 1 L 0 5 L 10 9 z" fill="#d97706" id="markerClearanceStartPath" />
+                            </marker>
+                            <marker id="arrowClearanceEnd" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6"
+                                markerHeight="6" orient="auto">
+                                <path d="M 0 1 L 10 5 L 0 9 z" fill="#d97706" id="markerClearanceEndPath" />
+                            </marker>
+                        </defs>
+
+                        <!-- Camada 1: Estrutura da Garagem, Laje e Terreno -->
+                        <g id="layerStructure">
+                            <!-- Interior da garagem (prolongado para a esquerda: -240 a 500 = 7,40 m) -->
+                            <rect x="-240" y="75" width="740" height="236" fill="#f1f5f9" opacity="0.65" />
+
+                            <!-- Parede esquerda da garagem -->
+                            <rect x="-254" y="61" width="14" height="264" fill="url(#hatchConcrete)" stroke="#334155"
+                                stroke-width="1.5" />
+
+                            <!-- Laje do teto da garagem (espessura 14px) -->
+                            <rect x="-240" y="61" width="740" height="14" fill="url(#hatchConcrete)" stroke="#334155"
+                                stroke-width="1.5" />
+
+                            <!-- Linha de referência tracejada do nível do teto até ao portão -->
+                            <line x1="500" y1="75" x2="793" y2="75" stroke="#64748b" stroke-width="1.5"
+                                stroke-dasharray="5,5" />
+
+                            <!-- Piso da garagem (laje inferior) -->
+                            <rect x="-240" y="311" width="1033" height="14" fill="url(#hatchConcrete)" stroke="#334155"
+                                stroke-width="1.5" />
+                            <line x1="-240" y1="311" x2="793" y2="311" stroke="#0f172a" stroke-width="2" />
+
+                            <!-- Bloco do Passeio / Rua à direita (prolongado até x = 1350 para ver o carro completo fora) -->
+                            <g id="sidewalkGroup">
+                                <rect id="sidewalkRect" x="793" y="168" width="557" height="143" fill="url(#hatchEarth)"
+                                    stroke="#334155" stroke-width="1.5" />
+                                <rect id="sidewalkSlab" x="793" y="168" width="557" height="16"
+                                    fill="url(#hatchConcrete)" stroke="#334155" stroke-width="1.5" />
+                                <line id="sidewalkTopLine" x1="793" y1="168" x2="1350" y2="168" stroke="#0f172a"
+                                    stroke-width="2.5" />
+                                <text id="sidewalkLabel" x="1070" y="205" text-anchor="middle"
+                                    font-family="Inter, sans-serif" font-size="13" font-weight="700"
+                                    fill="#1e293b">Passeio / Rua</text>
+                            </g>
+
+                            <!-- Linha vertical da Porta da Garagem (plano x = 500) -->
+                            <line x1="500" y1="75" x2="500" y2="311" stroke="#94a3b8" stroke-width="1.2"
+                                stroke-dasharray="3,3" />
+                            <text x="500" y="36" text-anchor="middle" font-family="Inter, sans-serif" font-size="13"
+                                font-weight="700" fill="#0f172a">Porta</text>
+                            <text x="500" y="51" text-anchor="middle" font-family="Inter, sans-serif" font-size="13"
+                                font-weight="700" fill="#0f172a">garagem</text>
+
+                            <!-- Linha vertical do Portão (plano x = 793) -->
+                            <line x1="793" y1="75" x2="793" y2="311" stroke="#94a3b8" stroke-width="1.2"
+                                stroke-dasharray="3,3" />
+                            <text x="793" y="45" text-anchor="middle" font-family="Inter, sans-serif" font-size="13"
+                                font-weight="700" fill="#0f172a">Portão</text>
+
+                            <!-- Etiqueta Garagem -->
+                            <text x="120" y="125" text-anchor="middle" font-family="Inter, sans-serif" font-size="15"
+                                font-weight="700" fill="#334155">Garagem</text>
+                        </g>
+
+                        <!-- Camada 2: Rampa e Preenchimento Sólido sob a Rampa -->
+                        <g id="layerRamp">
+                            <!-- Triângulo/Polígono da massa da rampa -->
+                            <polygon id="rampPolygon" points="211,311 793,311 793,168" fill="#cbd5e1"
+                                fill-opacity="0.55" />
+                            <!-- Superfície inclinada da rampa -->
+                            <line id="rampLine" x1="211" y1="311" x2="793" y2="168" stroke="#0284c7" stroke-width="4"
+                                stroke-linecap="round" />
+
+                            <!-- Etiqueta do Declive sobre a rampa -->
+                            <g id="slopeLabelGroup" transform="translate(502, 239) rotate(-13.8)">
+                                <rect x="-66" y="-22" width="132" height="18" rx="4" fill="#ffffff" fill-opacity="0.9"
+                                    stroke="#bae6fd" stroke-width="1" />
+                                <text id="svgSlopeText" x="0" y="-9" text-anchor="middle"
+                                    font-family="JetBrains Mono, monospace" font-size="11" font-weight="700"
+                                    fill="#0369a1">24,57% (13,8°)</text>
+                            </g>
+                        </g>
+
+                        <!-- Camada 3: Viatura Esquemática (Opcional) -->
+                        <g id="carLayer" class="car-handle" style="display: block;">
+                            <!-- O grupo do carro será posicionado e rodado dinamicamente via JS -->
+                            <g id="carGroup">
+                                <g id="carVisual">
+                                    <!-- Sombra -->
+                                    <line id="carShadowLine" x1="-215" y1="0" x2="215" y2="0" stroke="#0f172a" stroke-width="2"
+                                        opacity="0.2" />
+                                    <!-- Carroçaria hatchback/sedan realista (escala 1px = 1cm) -->
+                                    <!-- Pára-choques e silhueta (frente à esquerda -X, traseira à direita +X) -->
+                                    <path id="carBodyPath"
+                                        d="M -215,-22 L -215,-48 C -215,-62 -200,-68 -175,-72 L -115,-78 L -55,-138 C -42,-146 -20,-148 25,-148 L 105,-148 C 135,-148 158,-132 182,-92 L 208,-82 C 214,-78 215,-68 215,-52 L 215,-20 L 178,-16 L 172,-32 C 165,-48 140,-48 133,-32 L 127,-16 L -127,-16 L -133,-32 C -140,-48 -165,-48 -172,-32 L -178,-16 Z"
+                                        fill="#38bdf8" fill-opacity="0.28" stroke="#0284c7" stroke-width="2" />
+                                    <!-- Vidros laterais -->
+                                    <path id="carWindowsPath"
+                                        d="M -98,-80 L -48,-132 C -38,-139 -18,-140 22,-140 L 98,-140 C 122,-140 142,-126 164,-90 L 164,-80 Z"
+                                        fill="#e0f2fe" fill-opacity="0.7" stroke="#0284c7" stroke-width="1.2" />
+                                    <!-- Roda dianteira (esquerda no sentido de entrada de frente) -->
+                                    <circle id="frontWheelOuter" cx="-152" cy="-26" r="26" fill="#1e293b" />
+                                    <circle id="frontWheelInner" cx="-152" cy="-26" r="13" fill="#94a3b8" />
+                                    <!-- Roda traseira (direita no sentido de entrada de frente) -->
+                                    <circle id="rearWheelOuter" cx="152" cy="-26" r="26" fill="#1e293b" />
+                                    <circle id="rearWheelInner" cx="152" cy="-26" r="13" fill="#94a3b8" />
+                                </g>
+                                <!-- Cota altura do carro (mantém-se legível sem espelhar) -->
+                                <text id="carHeightText" x="0" y="-100" text-anchor="middle" font-family="JetBrains Mono, monospace"
+                                    font-size="11" font-weight="700" fill="#0369a1">1,51 m</text>
+                            </g>
+                            <!-- Alerta visual de colisão do carro -->
+                            <g id="carCollisionMarker" style="display: none;">
+                                <circle cx="0" cy="0" r="16" fill="#ef4444" fill-opacity="0.25" stroke="#dc2626"
+                                    stroke-width="2.5" />
+                                <text x="0" y="-22" text-anchor="middle" font-family="Inter, sans-serif" font-size="12"
+                                    font-weight="700" fill="#dc2626">COLISÃO!</text>
+                            </g>
+                        </g>
+
+                        <!-- Camada 3B: Lombas Parametrizáveis (acima da rampa e viatura para visibilidade e arrasto) -->
+                        <g id="lombasLayer"></g>
+
+                        <!-- Camada 4: Cotas Técnicas Dinâmicas -->
+                        <g id="layerDimensions">
+                            <!-- Cota 1: Pé-direito total da garagem (236 cm) -->
+                            <line x1="-205" y1="78" x2="-205" y2="308" stroke="#475569" stroke-width="1.4"
+                                marker-start="url(#arrowStart)" marker-end="url(#arrowEnd)" />
+                            <rect x="-235" y="182" width="60" height="22" rx="4" fill="#ffffff" fill-opacity="0.9" />
+                            <text x="-205" y="197" text-anchor="middle" font-family="JetBrains Mono, monospace"
+                                font-size="12" font-weight="600" fill="#1e293b">236 cm</text>
+
+                            <!-- Cota 2: ALTURA LIVRE NA ENTRADA (Destaque Principal!) -->
+                            <g id="dimClearanceGroup">
+                                <line id="dimClearanceLine" x1="516" y1="78" x2="516" y2="237" stroke="#d97706"
+                                    stroke-width="2.2" marker-start="url(#arrowClearanceStart)"
+                                    marker-end="url(#arrowClearanceEnd)" />
+                                <line id="dimClearanceTickBottom" x1="494" y1="240" x2="524" y2="240" stroke="#d97706"
+                                    stroke-width="1.5" />
+                                <rect id="dimClearanceBox" x="524" y="145" width="76" height="26" rx="6" fill="#fef3c7"
+                                    stroke="#f59e0b" stroke-width="1.5" />
+                                <text id="dimClearanceText" x="562" y="162" text-anchor="middle"
+                                    font-family="JetBrains Mono, monospace" font-size="13" font-weight="700"
+                                    fill="#92400e">165 cm</text>
+                            </g>
+
+                            <!-- Cota 3: Distância do Passeio ao nível do teto (93 cm padrão) -->
+                            <line id="dimTopGapLine" x1="812" y1="78" x2="812" y2="165" stroke="#475569"
+                                stroke-width="1.4" marker-start="url(#arrowStart)" marker-end="url(#arrowEnd)" />
+                            <rect id="dimTopGapBox" x="820" y="110" width="56" height="22" rx="4" fill="#ffffff"
+                                fill-opacity="0.9" />
+                            <text id="dimTopGapText" x="848" y="125" text-anchor="middle"
+                                font-family="JetBrains Mono, monospace" font-size="12" font-weight="600"
+                                fill="#1e293b">93 cm</text>
+
+                            <!-- Cota 4: Desnível vertical da rampa (143 cm padrão) -->
+                            <line id="dimDropLine" x1="775" y1="171" x2="775" y2="308" stroke="#475569"
+                                stroke-width="1.4" marker-start="url(#arrowStart)" marker-end="url(#arrowEnd)" />
+                            <rect id="dimDropBox" x="710" y="228" width="60" height="22" rx="4" fill="#ffffff"
+                                fill-opacity="0.9" />
+                            <text id="dimDropText" x="740" y="243" text-anchor="middle"
+                                font-family="JetBrains Mono, monospace" font-size="12" font-weight="600"
+                                fill="#1e293b">143 cm</text>
+
+                            <!-- Cota 5: Comprimento interior c2 (dinâmico) -->
+                            <g id="dimC2Group">
+                                <line id="dimC2Line" x1="214" y1="348" x2="497" y2="348" stroke="#0284c7"
+                                    stroke-width="1.8" marker-start="url(#arrowBlueStart)"
+                                    marker-end="url(#arrowBlueEnd)" />
+                                <line id="dimC2TickLeft" x1="211" y1="315" x2="211" y2="356" stroke="#0284c7"
+                                    stroke-width="1.2" stroke-dasharray="2,2" />
+                                <rect id="dimC2Box" x="315" y="336" width="80" height="24" rx="5" fill="#e0f2fe"
+                                    stroke="#7dd3fc" stroke-width="1.2" />
+                                <text id="dimC2Text" x="355" y="352" text-anchor="middle"
+                                    font-family="JetBrains Mono, monospace" font-size="12" font-weight="700"
+                                    fill="#0369a1">c2 = 2,89 m</text>
+                            </g>
+
+                            <!-- Cota 6: Comprimento exterior fixo (2,93 m) -->
+                            <line x1="503" y1="348" x2="790" y2="348" stroke="#475569" stroke-width="1.5"
+                                marker-start="url(#arrowStart)" marker-end="url(#arrowEnd)" />
+                            <line x1="500" y1="315" x2="500" y2="356" stroke="#94a3b8" stroke-width="1.2"
+                                stroke-dasharray="2,2" />
+                            <line x1="793" y1="315" x2="793" y2="356" stroke="#94a3b8" stroke-width="1.2"
+                                stroke-dasharray="2,2" />
+                            <rect x="611" y="336" width="70" height="24" rx="5" fill="#ffffff" stroke="#cbd5e1"
+                                stroke-width="1" />
+                            <text x="646" y="352" text-anchor="middle" font-family="JetBrains Mono, monospace"
+                                font-size="12" font-weight="600" fill="#1e293b">2,93 m</text>
+
+                            <!-- Cota 7: Comprimento horizontal total L_total -->
+                            <line id="dimLTotalLine" x1="214" y1="395" x2="790" y2="395" stroke="#334155"
+                                stroke-width="1.5" marker-start="url(#arrowStart)" marker-end="url(#arrowEnd)" />
+                            <line id="dimLTotalTickLeft" x1="211" y1="358" x2="211" y2="403" stroke="#94a3b8"
+                                stroke-width="1.2" stroke-dasharray="2,2" />
+                            <line x1="793" y1="358" x2="793" y2="403" stroke="#94a3b8" stroke-width="1.2"
+                                stroke-dasharray="2,2" />
+                            <rect id="dimLTotalBox" x="442" y="383" width="120" height="24" rx="5" fill="#f1f5f9"
+                                stroke="#cbd5e1" stroke-width="1" />
+                            <text id="dimLTotalText" x="502" y="399" text-anchor="middle"
+                                font-family="JetBrains Mono, monospace" font-size="12" font-weight="700"
+                                fill="#0f172a">Total = 5,82 m</text>
+                        </g>
+
+                        <!-- Camada 5: Pega Interativa Arrastável na base da rampa -->
+                        <g id="rampHandle" class="drag-handle" transform="translate(211, 311)">
+                            <!-- Área de toque ampliada invisível para telemóvel -->
+                            <circle cx="0" cy="0" r="28" fill="transparent" />
+                            <!-- Halo exterior -->
+                            <circle cx="0" cy="0" r="14" fill="#0284c7" fill-opacity="0.2" />
+                            <!-- Círculo principal -->
+                            <circle cx="0" cy="0" r="9" fill="#0284c7" stroke="#ffffff" stroke-width="2.5" />
+                            <!-- Setas horizontais dentro do handle -->
+                            <path d="M -4 0 L -2 -2 M -4 0 L -2 2 M 4 0 L 2 -2 M 4 0 L 2 2" stroke="#ffffff"
+                                stroke-width="1.5" stroke-linecap="round" />
+                        </g>
+                    </svg>
+                </div>
+
+                <!-- Barra de estado inferior do desenho -->
+                <div
+                    class="px-4 py-2.5 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+                    <div class="flex items-center gap-4">
+                        <span class="inline-flex items-center gap-1.5"><span class="w-3 h-1 bg-sky-600 rounded"></span>
+                            Rampa (linha reta)</span>
+                        <span class="inline-flex items-center gap-1.5"><span
+                                class="w-3 h-0.5 border-t-2 border-dashed border-slate-500"></span> Nível do teto da
+                            garagem</span>
+                    </div>
+                    <div id="carStatusBanner" class="font-medium text-slate-700">
+                        <span id="carDimensionsSummary">Viatura (4,30 m × 1,51 m)</span>: <span id="carStatusText" class="font-semibold text-amber-700">Folga
+                            reduzida ao teto</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Coluna Direita (4 cols): Controlos Interativos e Diagnóstico -->
+            <div class="lg:col-span-4 space-y-4">
+
+                <!-- Painel de Controlo Principal -->
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-5">
+                    <div class="border-b border-slate-100 pb-3">
+                        <h2 class="text-base font-bold text-slate-900">Controlo da Geometria</h2>
+                        <p class="text-xs text-slate-500 mt-0.5">Ajuste o comprimento da rampa e observe a altura livre
+                            na entrada.</p>
+                    </div>
+
+                    <!-- Controlo 1: Comprimento Interior c2 / Total -->
+                    <div class="space-y-2">
+                        <div class="flex items-center justify-between">
+                            <label for="sliderC2" class="text-sm font-semibold text-slate-800">Comprimento Interior
+                                (c2)</label>
+                            <span id="labelC2Value"
+                                class="font-mono text-sm font-bold text-sky-700 bg-sky-50 px-2.5 py-0.5 rounded-lg border border-sky-200">2,44
+                                m</span>
+                        </div>
+                        <input id="sliderC2" type="range" min="0" max="7.40" step="0.01" value="2.44" class="w-full" />
+                        <div class="flex justify-between text-[11px] font-mono text-slate-400">
+                            <span>0,00 m (acaba na porta)</span>
+                            <span>2,44 m (atual)</span>
+                            <span>7,40 m</span>
+                        </div>
+                    </div>
+
+                    <!-- Controlo 2: Comprimento Total L_total (sincronizado) -->
+                    <div class="space-y-2 pt-1">
+                        <div class="flex items-center justify-between">
+                            <label for="sliderLTotal" class="text-sm font-semibold text-slate-800">Comprimento Total
+                                (2,93m + c2)</label>
+                            <span id="labelLTotalValue"
+                                class="font-mono text-sm font-bold text-slate-800 bg-slate-100 px-2.5 py-0.5 rounded-lg">5,37
+                                m</span>
+                        </div>
+                        <input id="sliderLTotal" type="range" min="2.93" max="10.33" step="0.01" value="5.37"
+                            class="w-full" />
+                    </div>
+
+                    <!-- Botões de Cenários Rápidos -->
+                    <div class="pt-2 border-t border-slate-100 space-y-2">
+                        <span class="text-xs font-semibold uppercase tracking-wider text-slate-400 block">Testar
+                            Cenários Rápidos</span>
+                        <div class="grid grid-cols-2 gap-2">
+                            <button type="button" data-c2="2.44"
+                                class="preset-btn px-3 py-2 text-left rounded-xl border border-slate-200 hover:border-sky-400 hover:bg-sky-50/50 transition">
+                                <div class="text-xs font-bold text-slate-800">Caso Atual</div>
+                                <div class="text-[11px] font-mono text-slate-500">c2=2,44m · Alt: 171cm</div>
+                            </button>
+                            <button type="button" data-c2="1.29"
+                                class="preset-btn px-3 py-2 text-left rounded-xl border border-slate-200 hover:border-sky-400 hover:bg-sky-50/50 transition">
+                                <div class="text-xs font-bold text-slate-800">Garantir 2,00 m</div>
+                                <div class="text-[11px] font-mono text-slate-500">c2=1,29m · Decl: 33,9%</div>
+                            </button>
+                            <button type="button" data-c2="4.22"
+                                class="preset-btn px-3 py-2 text-left rounded-xl border border-slate-200 hover:border-sky-400 hover:bg-sky-50/50 transition">
+                                <div class="text-xs font-bold text-slate-800">Declive 20%</div>
+                                <div class="text-[11px] font-mono text-slate-500">c2=4,22m · Alt: 152cm</div>
+                            </button>
+                            <button type="button" data-c2="0.00"
+                                class="preset-btn px-3 py-2 text-left rounded-xl border border-slate-200 hover:border-sky-400 hover:bg-sky-50/50 transition">
+                                <div class="text-xs font-bold text-slate-800">Altura Máx. (236cm)</div>
+                                <div class="text-[11px] font-mono text-slate-500">c2=0,00m · Decl: 48,8%</div>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Secção: Simulação de Viatura & Rebaixamento do Passeio -->
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <h3 class="text-sm font-bold text-slate-900">Simulação de Viatura</h3>
+                            <p class="text-xs text-slate-500">Largura: 174,6 cm · Eixos D/T: 150,5 / 151,0 cm</p>
+                        </div>
+                        <label class="relative inline-flex items-center cursor-pointer">
+                            <input id="toggleCar" type="checkbox" checked class="sr-only peer">
+                            <div
+                                class="w-10 h-5 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-sky-600">
+                            </div>
+                        </label>
+                    </div>
+
+                    <div id="carControls" class="space-y-3">
+                        <div class="space-y-1.5">
+                            <span class="text-xs font-medium text-slate-700 block">Sentido de entrada</span>
+                            <div class="grid grid-cols-2 gap-1.5 p-1 bg-slate-100 rounded-xl border border-slate-200">
+                                <button id="btnDirForward" type="button"
+                                    class="px-2.5 py-1.5 rounded-lg text-xs font-semibold transition bg-white text-sky-700 shadow-sm border border-sky-200">
+                                    ← De frente
+                                </button>
+                                <button id="btnDirReverse" type="button"
+                                    class="px-2.5 py-1.5 rounded-lg text-xs font-medium transition text-slate-600 hover:text-slate-900">
+                                    De marcha atrás →
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="space-y-2">
+                            <div class="flex items-center justify-between text-xs">
+                                <span class="font-medium text-slate-700">Posição do carro (Garagem ↔ Passeio)</span>
+                                <span id="carPosLabel" class="font-mono font-semibold text-sky-700">Na entrada</span>
+                            </div>
+                            <input id="sliderCarPos" type="range" min="0" max="100" step="1" value="49"
+                                class="w-full" />
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-3 pt-1">
+                            <div class="space-y-1">
+                                <div class="flex items-center justify-between text-[11px]">
+                                    <span class="font-medium text-slate-600">Comprimento</span>
+                                    <span id="labelCarLength" class="font-mono font-bold text-slate-800">430 cm</span>
+                                </div>
+                                <input id="sliderCarLength" type="range" min="300" max="550" step="1" value="430"
+                                    class="w-full" />
+                            </div>
+                            <div class="space-y-1">
+                                <div class="flex items-center justify-between text-[11px]">
+                                    <span class="font-medium text-slate-600">Altura</span>
+                                    <span id="labelCarHeight" class="font-mono font-bold text-slate-800">151,4 cm</span>
+                                </div>
+                                <input id="sliderCarHeight" type="range" min="120" max="210" step="0.2" value="151.4"
+                                    class="w-full" />
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-3">
+                            <div class="space-y-1">
+                                <div class="flex items-center justify-between text-[11px]">
+                                    <span class="font-medium text-slate-600">Eixo Diant.</span>
+                                    <span id="labelFrontOverhang" class="font-mono font-bold text-slate-800">63 cm</span>
+                                </div>
+                                <input id="sliderFrontOverhang" type="range" min="30" max="120" step="1" value="63"
+                                    class="w-full" />
+                            </div>
+                            <div class="space-y-1">
+                                <div class="flex items-center justify-between text-[11px]">
+                                    <span class="font-medium text-slate-600">Eixo Tras.</span>
+                                    <span id="labelRearOverhang" class="font-mono font-bold text-slate-800">63 cm</span>
+                                </div>
+                                <input id="sliderRearOverhang" type="range" min="30" max="120" step="1" value="63"
+                                    class="w-full" />
+                            </div>
+                        </div>
+                        <div class="text-[11px] font-mono text-slate-500 text-right" id="labelWheelbase">
+                            Entre-eixos: 304 cm
+                        </div>
+                    </div>
+
+                    <!-- Simulação Opcional: Altura do Passeio -->
+                    <div class="pt-3 border-t border-slate-100 space-y-2">
+                        <div class="flex items-center justify-between">
+                            <label for="sliderSidewalk" class="text-xs font-semibold text-slate-700">Simular
+                                Altura do Passeio</label>
+                            <span id="labelSidewalkDrop"
+                                class="font-mono text-xs font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded border border-amber-200">0
+                                cm (atual)</span>
+                        </div>
+                        <input id="sliderSidewalk" type="range" min="-60" max="60" step="1" value="0"
+                            class="w-full amber-slider" />
+                        <div class="flex justify-between text-[11px] font-mono text-slate-400">
+                            <span>-60 cm (baixar)</span>
+                            <span>0 (atual)</span>
+                            <span>+60 cm (subir)</span>
+                        </div>
+                        <p class="text-[11px] text-slate-500">Padrão atual = 0 cm (passeio a 93 cm do teto). Valores
+                            negativos baixam e positivos sobem a cota da rua.</p>
+                    </div>
+                </div>
+
+                <!-- Secção: Lombas na Rampa -->
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-3">
+                    <div class="flex items-center justify-between gap-2">
+                        <div>
+                            <h3 class="text-sm font-bold text-slate-900">Lombas na Rampa</h3>
+                            <p class="text-xs text-slate-500">Adicione lombas e arraste-as no desenho</p>
+                        </div>
+                        <button id="btnAddLomba" type="button"
+                            class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-semibold border border-amber-200 transition shrink-0">
+                            + Adicionar
+                        </button>
+                    </div>
+                    <div id="lombasList" class="space-y-2.5"></div>
+                </div>
+
+                <!-- Explicação Matemática e Armadilha Geométrica -->
+                <div class="bg-slate-800 text-slate-100 rounded-2xl p-4 shadow-sm space-y-2">
+                    <div class="flex items-center gap-2 text-sky-400">
+                        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2"
+                            viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round"
+                                d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        </svg>
+                        <h3 class="text-xs font-bold uppercase tracking-wider">Compromisso Geométrico</h3>
+                    </div>
+                    <p class="text-xs text-slate-300 leading-relaxed">
+                        Como a laje do teto da garagem e o nível do passeio são fixos, a rampa cria um dilema direto:
+                    </p>
+                    <ul class="text-xs text-slate-300 space-y-1 pl-4 list-disc">
+                        <li><strong class="text-white">Aumentar c2</strong> suaviza o declive (menos risco de raspar o
+                            para-choques), mas <strong class="text-amber-300">reduz a altura livre</strong> na entrada.
+                        </li>
+                        <li><strong class="text-white">Diminuir c2</strong> aumenta a altura livre debaixo do teto, mas
+                            torna o <strong class="text-rose-300">declive demasiado íngreme</strong>.</li>
+                    </ul>
+                    <div
+                        class="pt-1 text-[11px] font-mono text-slate-400 bg-slate-900/70 px-3 py-2 rounded-lg border border-slate-700">
+                        H_entrada = 93 + (Desnível × 2,93 / L_total)
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </main>
+
+    <script>
+        /**
+         * Simulador Técnico de Perfil de Rampa de Garagem
+         * Escala interna SVG: 1 unidade SVG (px) = 1 cm real
+         * Origem X do Portão (início da rampa): x = 793
+         * Origem X da Porta da Garagem: x = 500 (distância fixa exterior = 293 cm = 2,93 m)
+         * Nível Y do Teto da Garagem: y = 75
+         * Nível Y do Piso da Garagem: y = 311 (pé-direito total = 236 cm)
+         */
+        document.addEventListener('DOMContentLoaded', () => {
+            // Constantes geométricas em centímetros
+            const GARAGE_HEIGHT_CM = 236;
+            const EXT_LENGTH_CM = 293;
+            const BASE_TOP_GAP_CM = 93; // Distância inicial do teto ao passeio
+
+            // Coordenadas base no sistema SVG (1 px = 1 cm)
+            const SVG_Y_CEILING = 75;
+            const SVG_Y_FLOOR = SVG_Y_CEILING + GARAGE_HEIGHT_CM; // 311
+            const SVG_X_GATE = 793; // Portão / Passeio
+            const SVG_X_DOOR = SVG_X_GATE - EXT_LENGTH_CM; // 500 (Porta da garagem)
+            const SVG_X_MIN_WALL = -240; // Parede esquerda da garagem (máx c2 = 740 cm)
+
+            // Estado atual da simulação
+            const state = {
+                c2Cm: 244,               // Comprimento interior da rampa (2,44 m -> 171,0 cm na entrada)
+                sidewalkOffsetCm: 0,     // Variação da altura do passeio (- baixado, + subido)
+                showCar: true,           // Mostrar silhueta do carro
+                carProgress: 0.49,       // Posição normalizada do carro (0 = fundo garagem, 1 = passeio)
+                carDirection: 'forward', // 'forward' (de frente) ou 'reverse' (de marcha atrás)
+                carLengthCm: 430,        // Comprimento da viatura em cm
+                carHeightCm: 151.4,      // Altura da viatura em cm (default: 151,4 cm)
+                frontOverhangCm: 63,     // Balanço dianteiro (pára-choques ao eixo dianteiro)
+                rearOverhangCm: 63,      // Balanço traseiro (pára-choques ao eixo traseiro)
+                lombas: [],              // Lista de lombas: { id, xCm, heightCm, widthCm }
+                nextLombaId: 1
+            };
+
+            // Referências aos elementos DOM
+            const svg = document.getElementById('rampSvg');
+            const rampHandle = document.getElementById('rampHandle');
+            const rampLine = document.getElementById('rampLine');
+            const rampPolygon = document.getElementById('rampPolygon');
+            const slopeLabelGroup = document.getElementById('slopeLabelGroup');
+            const svgSlopeText = document.getElementById('svgSlopeText');
+
+            // Passeio
+            const sidewalkRect = document.getElementById('sidewalkRect');
+            const sidewalkSlab = document.getElementById('sidewalkSlab');
+            const sidewalkTopLine = document.getElementById('sidewalkTopLine');
+            const sidewalkLabel = document.getElementById('sidewalkLabel');
+
+            // Cotas SVG
+            const dimClearanceLine = document.getElementById('dimClearanceLine');
+            const dimClearanceTickBottom = document.getElementById('dimClearanceTickBottom');
+            const dimClearanceBox = document.getElementById('dimClearanceBox');
+            const dimClearanceText = document.getElementById('dimClearanceText');
+            const markerClearanceStartPath = document.getElementById('markerClearanceStartPath');
+            const markerClearanceEndPath = document.getElementById('markerClearanceEndPath');
+
+            const dimTopGapLine = document.getElementById('dimTopGapLine');
+            const dimTopGapBox = document.getElementById('dimTopGapBox');
+            const dimTopGapText = document.getElementById('dimTopGapText');
+
+            const dimDropLine = document.getElementById('dimDropLine');
+            const dimDropBox = document.getElementById('dimDropBox');
+            const dimDropText = document.getElementById('dimDropText');
+
+            const dimC2Line = document.getElementById('dimC2Line');
+            const dimC2TickLeft = document.getElementById('dimC2TickLeft');
+            const dimC2Box = document.getElementById('dimC2Box');
+            const dimC2Text = document.getElementById('dimC2Text');
+
+            const dimLTotalLine = document.getElementById('dimLTotalLine');
+            const dimLTotalTickLeft = document.getElementById('dimLTotalTickLeft');
+            const dimLTotalBox = document.getElementById('dimLTotalBox');
+            const dimLTotalText = document.getElementById('dimLTotalText');
+
+            // Carro SVG e Lombas
+            const lombasLayer = document.getElementById('lombasLayer');
+            const btnAddLomba = document.getElementById('btnAddLomba');
+            const lombasList = document.getElementById('lombasList');
+            const carLayer = document.getElementById('carLayer');
+            const carGroup = document.getElementById('carGroup');
+            const carVisual = document.getElementById('carVisual');
+            const carShadowLine = document.getElementById('carShadowLine');
+            const carHeightText = document.getElementById('carHeightText');
+            const carBodyPath = document.getElementById('carBodyPath');
+            const carWindowsPath = document.getElementById('carWindowsPath');
+            const frontWheelOuter = document.getElementById('frontWheelOuter');
+            const frontWheelInner = document.getElementById('frontWheelInner');
+            const rearWheelOuter = document.getElementById('rearWheelOuter');
+            const rearWheelInner = document.getElementById('rearWheelInner');
+            const carCollisionMarker = document.getElementById('carCollisionMarker');
+            const carDimensionsSummary = document.getElementById('carDimensionsSummary');
+            const carStatusText = document.getElementById('carStatusText');
+
+            // KPIs e Controlos HTML
+            const cardClearance = document.getElementById('cardClearance');
+            const badgeClearance = document.getElementById('badgeClearance');
+            const kpiClearanceCm = document.getElementById('kpiClearanceCm');
+            const kpiClearanceM = document.getElementById('kpiClearanceM');
+
+            const cardSlope = document.getElementById('cardSlope');
+            const badgeSlope = document.getElementById('badgeSlope');
+            const kpiSlopePct = document.getElementById('kpiSlopePct');
+            const kpiSlopeDeg = document.getElementById('kpiSlopeDeg');
+
+            const kpiC2 = document.getElementById('kpiC2');
+            const kpiC2Cm = document.getElementById('kpiC2Cm');
+            const kpiLTotal = document.getElementById('kpiLTotal');
+            const kpiDrop = document.getElementById('kpiDrop');
+
+            const sliderC2 = document.getElementById('sliderC2');
+            const sliderLTotal = document.getElementById('sliderLTotal');
+            const labelC2Value = document.getElementById('labelC2Value');
+            const labelLTotalValue = document.getElementById('labelLTotalValue');
+
+            const toggleCar = document.getElementById('toggleCar');
+            const carControls = document.getElementById('carControls');
+            const btnDirForward = document.getElementById('btnDirForward');
+            const btnDirReverse = document.getElementById('btnDirReverse');
+            const sliderCarPos = document.getElementById('sliderCarPos');
+            const carPosLabel = document.getElementById('carPosLabel');
+            const sliderCarLength = document.getElementById('sliderCarLength');
+            const labelCarLength = document.getElementById('labelCarLength');
+            const sliderCarHeight = document.getElementById('sliderCarHeight');
+            const labelCarHeight = document.getElementById('labelCarHeight');
+            const sliderFrontOverhang = document.getElementById('sliderFrontOverhang');
+            const labelFrontOverhang = document.getElementById('labelFrontOverhang');
+            const sliderRearOverhang = document.getElementById('sliderRearOverhang');
+            const labelRearOverhang = document.getElementById('labelRearOverhang');
+            const labelWheelbase = document.getElementById('labelWheelbase');
+
+            const sliderSidewalk = document.getElementById('sliderSidewalk');
+            const labelSidewalkDrop = document.getElementById('labelSidewalkDrop');
+            const btnReset = document.getElementById('btnReset');
+            const presetBtns = document.querySelectorAll('.preset-btn');
+
+            // Formatação numérica em Português (vírgula decimal)
+            function fmtPt(num, decimals = 2) {
+                return num.toFixed(decimals).replace('.', ',');
+            }
+
+            /**
+             * Calcula a elevação Y do piso/rampa base (sem lombas) para qualquer coordenada X
+             */
+            function getBaseSurfaceYAtX(x, xBottom, yGate) {
+                if (x <= xBottom) {
+                    return SVG_Y_FLOOR; // Piso plano da garagem
+                }
+                if (x >= SVG_X_GATE) {
+                    return yGate; // Passeio plano
+                }
+                // Interpolação linear na rampa
+                const t = (x - xBottom) / (SVG_X_GATE - xBottom);
+                return SVG_Y_FLOOR + t * (yGate - SVG_Y_FLOOR);
+            }
+
+            /**
+             * Calcula a altura adicional provocada pelas lombas na coordenada X
+             */
+            function getLombaOffsetAtX(x) {
+                let maxBump = 0;
+                for (const l of state.lombas) {
+                    const hw = l.widthCm / 2;
+                    const dx = Math.abs(x - l.xCm);
+                    if (dx < hw) {
+                        const bump = l.heightCm * 0.5 * (1 + Math.cos((Math.PI * dx) / hw));
+                        if (bump > maxBump) maxBump = bump;
+                    }
+                }
+                return maxBump;
+            }
+
+            /**
+             * Calcula a elevação Y final da superfície (incluindo lombas) para qualquer X
+             */
+            function getSurfaceYAtX(x, xBottom, yGate) {
+                return getBaseSurfaceYAtX(x, xBottom, yGate) - getLombaOffsetAtX(x);
+            }
+
+            function formatLombaPos(xCm) {
+                if (xCm < SVG_X_DOOR) return `Garagem (${fmtPt((SVG_X_DOOR - xCm) / 100, 2)} m)`;
+                if (xCm <= SVG_X_GATE) return `Rampa (${fmtPt((xCm - SVG_X_DOOR) / 100, 2)} m da porta)`;
+                return `Passeio (+${fmtPt((xCm - SVG_X_GATE) / 100, 2)} m)`;
+            }
+
+            /**
+             * Desenha as lombas no SVG com pegas arrastáveis
+             */
+            function renderLombasSvg(xBottom, yGate) {
+                const SVG_NS = 'http://www.w3.org/2000/svg';
+                lombasLayer.innerHTML = '';
+
+                state.lombas.forEach((l, idx) => {
+                    const hw = l.widthCm / 2;
+                    const xStart = l.xCm - hw;
+                    const xEnd = l.xCm + hw;
+                    const topPts = [];
+                    const botPts = [];
+
+                    for (let x = xStart; x <= xEnd; x += 4) {
+                        const base = getBaseSurfaceYAtX(x, xBottom, yGate);
+                        const dx = Math.abs(x - l.xCm);
+                        const bump = l.heightCm * 0.5 * (1 + Math.cos((Math.PI * dx) / hw));
+                        topPts.push(`${x.toFixed(1)},${(base - bump).toFixed(1)}`);
+                        botPts.unshift(`${x.toFixed(1)},${base.toFixed(1)}`);
+                    }
+                    const endBase = getBaseSurfaceYAtX(xEnd, xBottom, yGate);
+                    topPts.push(`${xEnd.toFixed(1)},${endBase.toFixed(1)}`);
+
+                    const lombaGroup = document.createElementNS(SVG_NS, 'g');
+                    lombaGroup.setAttribute('class', 'drag-handle');
+
+                    const path = document.createElementNS(SVG_NS, 'path');
+                    path.setAttribute('d', `M ${topPts.join(' L ')} L ${botPts.join(' L ')} Z`);
+                    path.setAttribute('fill', '#f59e0b');
+                    path.setAttribute('fill-opacity', '0.9');
+                    path.setAttribute('stroke', '#92400e');
+                    path.setAttribute('stroke-width', '2');
+                    lombaGroup.appendChild(path);
+
+                    const peakY = getBaseSurfaceYAtX(l.xCm, xBottom, yGate) - l.heightCm;
+                    const handle = document.createElementNS(SVG_NS, 'g');
+                    handle.setAttribute('transform', `translate(${l.xCm.toFixed(1)}, ${(peakY - 16).toFixed(1)})`);
+
+                    const stem = document.createElementNS(SVG_NS, 'line');
+                    stem.setAttribute('x1', '0');
+                    stem.setAttribute('y1', '7');
+                    stem.setAttribute('x2', '0');
+                    stem.setAttribute('y2', '16');
+                    stem.setAttribute('stroke', '#92400e');
+                    stem.setAttribute('stroke-width', '1.5');
+                    handle.appendChild(stem);
+
+                    const hitCircle = document.createElementNS(SVG_NS, 'circle');
+                    hitCircle.setAttribute('r', '18');
+                    hitCircle.setAttribute('fill', 'transparent');
+
+                    const badge = document.createElementNS(SVG_NS, 'rect');
+                    badge.setAttribute('x', '-13');
+                    badge.setAttribute('y', '-9');
+                    badge.setAttribute('width', '26');
+                    badge.setAttribute('height', '16');
+                    badge.setAttribute('rx', '4');
+                    badge.setAttribute('fill', '#b45309');
+                    badge.setAttribute('stroke', '#ffffff');
+                    badge.setAttribute('stroke-width', '1.2');
+
+                    const label = document.createElementNS(SVG_NS, 'text');
+                    label.setAttribute('y', '3');
+                    label.setAttribute('text-anchor', 'middle');
+                    label.setAttribute('font-family', 'JetBrains Mono, monospace');
+                    label.setAttribute('font-size', '9');
+                    label.setAttribute('font-weight', '700');
+                    label.setAttribute('fill', '#ffffff');
+                    label.textContent = `L${idx + 1}`;
+
+                    handle.appendChild(hitCircle);
+                    handle.appendChild(badge);
+                    handle.appendChild(label);
+                    lombaGroup.appendChild(handle);
+
+                    lombaGroup.addEventListener('pointerdown', (e) => {
+                        e.preventDefault();
+                        activeDrag = { type: 'lomba', id: l.id };
+                        svg.setPointerCapture(e.pointerId);
+                    });
+
+                    lombasLayer.appendChild(lombaGroup);
+                });
+            }
+
+            /**
+             * Calcula a altura adicional provocada pelas lombas na coordenada X
+             */
+            function getLombaOffsetAtX(x) {
+                let maxBump = 0;
+                for (const l of state.lombas) {
+                    const hw = l.widthCm / 2;
+                    const dx = Math.abs(x - l.xCm);
+                    if (dx < hw) {
+                        const bump = l.heightCm * 0.5 * (1 + Math.cos((Math.PI * dx) / hw));
+                        if (bump > maxBump) maxBump = bump;
+                    }
+                }
+                return maxBump;
+            }
+
+            /**
+             * Calcula a elevação Y final da superfície (incluindo lombas) para qualquer X
+             */
+            function getSurfaceYAtX(x, xBottom, yGate) {
+                return getBaseSurfaceYAtX(x, xBottom, yGate) - getLombaOffsetAtX(x);
+            }
+
+            function formatLombaPos(xCm) {
+                if (xCm < SVG_X_DOOR) return `Garagem (${fmtPt((SVG_X_DOOR - xCm) / 100, 2)} m)`;
+                if (xCm <= SVG_X_GATE) return `Rampa (${fmtPt((xCm - SVG_X_DOOR) / 100, 2)} m da porta)`;
+                return `Passeio (+${fmtPt((xCm - SVG_X_GATE) / 100, 2)} m)`;
+            }
+
+            /**
+             * Atualiza toda a geometria SVG e os indicadores numéricos
+             */
+            function updateSimulation() {
+                // 1. Cálculos geométricos fundamentais
+                const topGapCm = BASE_TOP_GAP_CM - state.sidewalkOffsetCm; // Distância do teto ao passeio
+                const totalDropCm = GARAGE_HEIGHT_CM - topGapCm;           // Desnível vertical vencido pela rampa
+                const lTotalCm = EXT_LENGTH_CM + state.c2Cm;             // Comprimento horizontal total
+
+                // Declive (razão vertical / horizontal)
+                const slopeRatio = totalDropCm / lTotalCm;
+                const slopePct = slopeRatio * 100;
+                const slopeRad = Math.atan(slopeRatio);
+                const slopeDeg = slopeRad * (180 / Math.PI);
+
+                // Altura livre na entrada da garagem (x = SVG_X_DOOR)
+                // Na porta da garagem, a rampa já desceu (EXT_LENGTH_CM / lTotalCm) * totalDropCm
+                const dropAtDoorCm = slopeRatio * EXT_LENGTH_CM;
+                const clearanceAtDoorCm = topGapCm + dropAtDoorCm;
+
+                // 2. Coordenadas SVG calculadas
+                const xBottom = SVG_X_DOOR - state.c2Cm; // Ponto onde a rampa toca no chão da garagem
+                const yGate = SVG_Y_CEILING + topGapCm;  // Cota Y do passeio no portão
+                const yRampAtDoor = SVG_Y_CEILING + clearanceAtDoorCm; // Cota Y da rampa na porta da garagem
+
+                // 3. Atualizar Passeio
+                const sidewalkHeight = Math.max(20, SVG_Y_FLOOR - yGate);
+                sidewalkRect.setAttribute('y', yGate);
+                sidewalkRect.setAttribute('height', sidewalkHeight);
+                sidewalkSlab.setAttribute('y', yGate);
+                sidewalkTopLine.setAttribute('y1', yGate);
+                sidewalkTopLine.setAttribute('y2', yGate);
+                sidewalkLabel.setAttribute('y', yGate + 36);
+
+                // 4. Atualizar Rampa e Pega Interativa
+                rampLine.setAttribute('x1', xBottom);
+                rampLine.setAttribute('y1', SVG_Y_FLOOR);
+                rampLine.setAttribute('x2', SVG_X_GATE);
+                rampLine.setAttribute('y2', yGate);
+
+                rampPolygon.setAttribute('points', `${xBottom},${SVG_Y_FLOOR} ${SVG_X_GATE},${SVG_Y_FLOOR} ${SVG_X_GATE},${yGate}`);
+                rampHandle.setAttribute('transform', `translate(${xBottom}, ${SVG_Y_FLOOR})`);
+
+                // Etiqueta de declive centrada na rampa
+                const midX = (xBottom + SVG_X_GATE) / 2;
+                const midY = (SVG_Y_FLOOR + yGate) / 2;
+                slopeLabelGroup.setAttribute('transform', `translate(${midX}, ${midY}) rotate(${-slopeDeg.toFixed(2)})`);
+                svgSlopeText.textContent = `${fmtPt(slopePct, 2)}% (${fmtPt(slopeDeg, 1)}°)`;
+
+                // 5. Atualizar Cota da Altura Livre na Entrada (Destaque)
+                let clearanceTheme = {
+                    stroke: '#d97706',
+                    boxFill: '#fef3c7',
+                    boxStroke: '#f59e0b',
+                    textFill: '#92400e',
+                    badgeBg: 'bg-amber-100 text-amber-800',
+                    cardBorder: 'border-amber-400',
+                    label: 'Justa / Atenção'
+                };
+
+                if (clearanceAtDoorCm >= 200) {
+                    clearanceTheme = {
+                        stroke: '#059669',
+                        boxFill: '#d1fae5',
+                        boxStroke: '#10b981',
+                        textFill: '#065f46',
+                        badgeBg: 'bg-emerald-100 text-emerald-800',
+                        cardBorder: 'border-emerald-400',
+                        label: 'Confortável (≥ 2,00m)'
+                    };
+                } else if (clearanceAtDoorCm < 165) {
+                    clearanceTheme = {
+                        stroke: '#dc2626',
+                        boxFill: '#fee2e2',
+                        boxStroke: '#ef4444',
+                        textFill: '#991b1b',
+                        badgeBg: 'bg-rose-100 text-rose-800',
+                        cardBorder: 'border-rose-400',
+                        label: 'Crítica (< 1,65m)'
+                    };
+                }
+
+                dimClearanceLine.setAttribute('y2', Math.max(SVG_Y_CEILING + 10, yRampAtDoor - 3));
+                dimClearanceLine.setAttribute('stroke', clearanceTheme.stroke);
+                markerClearanceStartPath.setAttribute('fill', clearanceTheme.stroke);
+                markerClearanceEndPath.setAttribute('fill', clearanceTheme.stroke);
+                dimClearanceTickBottom.setAttribute('y1', yRampAtDoor);
+                dimClearanceTickBottom.setAttribute('y2', yRampAtDoor);
+                dimClearanceTickBottom.setAttribute('stroke', clearanceTheme.stroke);
+
+                const clearanceMidY = (SVG_Y_CEILING + yRampAtDoor) / 2;
+                dimClearanceBox.setAttribute('y', clearanceMidY - 13);
+                dimClearanceBox.setAttribute('fill', clearanceTheme.boxFill);
+                dimClearanceBox.setAttribute('stroke', clearanceTheme.boxStroke);
+                dimClearanceText.setAttribute('y', clearanceMidY + 4);
+                dimClearanceText.setAttribute('fill', clearanceTheme.textFill);
+                dimClearanceText.textContent = `${fmtPt(clearanceAtDoorCm, 1)} cm`;
+
+                // 6. Atualizar Cotas Verticais Direitas (93cm e 143cm)
+                dimTopGapLine.setAttribute('y2', Math.max(SVG_Y_CEILING + 8, yGate - 3));
+                const topGapMidY = (SVG_Y_CEILING + yGate) / 2;
+                dimTopGapBox.setAttribute('y', topGapMidY - 11);
+                dimTopGapText.setAttribute('y', topGapMidY + 4);
+                dimTopGapText.textContent = `${Math.round(topGapCm)} cm`;
+
+                dimDropLine.setAttribute('y1', yGate + 3);
+                const dropMidY = (yGate + SVG_Y_FLOOR) / 2;
+                dimDropBox.setAttribute('y', dropMidY - 11);
+                dimDropText.setAttribute('y', dropMidY + 4);
+                dimDropText.textContent = `${Math.round(totalDropCm)} cm`;
+
+                // 7. Atualizar Cotas Horizontais Inferiores (c2 e L_total)
+                if (state.c2Cm < 15) {
+                    dimC2Line.style.display = 'none';
+                    dimC2TickLeft.style.display = 'none';
+                    dimC2Box.setAttribute('x', SVG_X_DOOR - 85);
+                    dimC2Text.setAttribute('x', SVG_X_DOOR - 45);
+                    dimC2Text.textContent = `c2 = 0,00 m`;
+                } else {
+                    dimC2Line.style.display = 'block';
+                    dimC2TickLeft.style.display = 'block';
+                    dimC2Line.setAttribute('x1', xBottom + 3);
+                    dimC2Line.setAttribute('x2', SVG_X_DOOR - 3);
+                    dimC2TickLeft.setAttribute('x1', xBottom);
+                    dimC2TickLeft.setAttribute('x2', xBottom);
+                    const c2MidX = (xBottom + SVG_X_DOOR) / 2;
+                    dimC2Box.setAttribute('x', c2MidX - 42);
+                    dimC2Text.setAttribute('x', c2MidX);
+                    dimC2Text.textContent = `c2 = ${fmtPt(state.c2Cm / 100, 2)} m`;
+                }
+
+                dimLTotalLine.setAttribute('x1', xBottom + 3);
+                dimLTotalTickLeft.setAttribute('x1', xBottom);
+                dimLTotalTickLeft.setAttribute('x2', xBottom);
+                const lTotalMidX = (xBottom + SVG_X_GATE) / 2;
+                dimLTotalBox.setAttribute('x', lTotalMidX - 60);
+                dimLTotalText.setAttribute('x', lTotalMidX);
+                dimLTotalText.textContent = `Total = ${fmtPt(lTotalCm / 100, 2)} m`;
+
+                // 8. Atualizar Painéis KPI e Sliders
+                kpiClearanceCm.textContent = `${fmtPt(clearanceAtDoorCm, 1)} cm`;
+                kpiClearanceM.textContent = `(${fmtPt(clearanceAtDoorCm / 100, 2)} m)`;
+                cardClearance.className = `rounded-2xl bg-white p-4 border-2 ${clearanceTheme.cardBorder} shadow-sm transition-colors`;
+                badgeClearance.className = `px-2 py-0.5 rounded-full text-xs font-semibold ${clearanceTheme.badgeBg}`;
+                badgeClearance.textContent = clearanceTheme.label;
+
+                kpiSlopePct.textContent = `${fmtPt(slopePct, 2)}%`;
+                kpiSlopeDeg.textContent = `(${fmtPt(slopeDeg, 2)}°)`;
+                if (slopePct <= 15) {
+                    cardSlope.className = 'rounded-2xl bg-white p-4 border-2 border-emerald-400 shadow-sm transition-colors';
+                    badgeSlope.className = 'px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800';
+                    badgeSlope.textContent = 'Ideal (≤ 15%)';
+                } else if (slopePct <= 20) {
+                    cardSlope.className = 'rounded-2xl bg-white p-4 border-2 border-amber-400 shadow-sm transition-colors';
+                    badgeSlope.className = 'px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800';
+                    badgeSlope.textContent = 'Limite (15%–20%)';
+                } else {
+                    cardSlope.className = 'rounded-2xl bg-white p-4 border-2 border-rose-300 shadow-sm transition-colors';
+                    badgeSlope.className = 'px-2 py-0.5 rounded-full text-xs font-semibold bg-rose-100 text-rose-800';
+                    badgeSlope.textContent = 'Muito Íngreme';
+                }
+
+                const c2Meters = state.c2Cm / 100;
+                const lTotalMeters = lTotalCm / 100;
+                kpiC2.textContent = `${fmtPt(c2Meters, 2)} m`;
+                kpiC2Cm.textContent = `(${Math.round(state.c2Cm)} cm)`;
+                kpiLTotal.textContent = `${fmtPt(lTotalMeters, 2)} m`;
+                kpiDrop.textContent = `Desnível: ${Math.round(totalDropCm)} cm`;
+
+                sliderC2.value = c2Meters.toFixed(2);
+                sliderLTotal.value = lTotalMeters.toFixed(2);
+                labelC2Value.textContent = `${fmtPt(c2Meters, 2)} m`;
+                labelLTotalValue.textContent = `${fmtPt(lTotalMeters, 2)} m`;
+
+                if (state.sidewalkOffsetCm === 0) {
+                    labelSidewalkDrop.textContent = '0 cm (atual)';
+                } else {
+                    const sign = state.sidewalkOffsetCm > 0 ? '+' : '';
+                    labelSidewalkDrop.textContent = `${sign}${state.sidewalkOffsetCm} cm (passeio a ${topGapCm} cm do teto)`;
+                }
+
+                // 9. Desenhar Lombas e Atualizar Viatura / Colisões
+                renderLombasSvg(xBottom, yGate);
+                updateCarPosition(xBottom, yGate, clearanceAtDoorCm, slopePct);
+            }
+
+            function getCarXBounds(carHalfLength = state.carLengthCm / 2) {
+                return {
+                    minCarX: SVG_X_MIN_WALL + carHalfLength + 15,
+                    maxCarX: 1350 - carHalfLength - 15
+                };
+            }
+
+            /**
+             * Posiciona a viatura sobre o perfil (piso -> rampa -> passeio) e deteta colisões
+             */
+            function updateCarPosition(xBottom, yGate, clearanceAtDoorCm, slopePct) {
+                if (!state.showCar) {
+                    carLayer.style.display = 'none';
+                    return;
+                }
+                carLayer.style.display = 'block';
+
+                const scaleX = state.carLengthCm / 430;
+                const scaleY = state.carHeightCm / 148;
+                const carHalfLength = state.carLengthCm / 2;
+                const carHeight = state.carHeightCm;
+                const dir = state.carDirection === 'forward' ? 1 : -1;
+
+                // Posição dos eixos no referencial local da viatura (sem espelhar)
+                const frontAxleLocalX = Math.min(-40, -carHalfLength + state.frontOverhangCm);
+                const rearAxleLocalX = Math.max(40, carHalfLength - state.rearOverhangCm);
+                const wheelbaseCm = Math.round(rearAxleLocalX - frontAxleLocalX);
+                labelWheelbase.textContent = `Entre-eixos: ${wheelbaseCm} cm`;
+
+                const { minCarX, maxCarX } = getCarXBounds(carHalfLength);
+                const carCenterX = minCarX + state.carProgress * (maxCarX - minCarX);
+
+                // Posição das rodas no mundo consoante o sentido (frente vs marcha atrás)
+                const axle1X = carCenterX + frontAxleLocalX * dir;
+                const axle2X = carCenterX + rearAxleLocalX * dir;
+                const leftAxleX = Math.min(axle1X, axle2X);
+                const rightAxleX = Math.max(axle1X, axle2X);
+
+                const leftWheelY = getSurfaceYAtX(leftAxleX, xBottom, yGate);
+                const rightWheelY = getSurfaceYAtX(rightAxleX, xBottom, yGate);
+
+                const tCenter = (carCenterX - leftAxleX) / (rightAxleX - leftAxleX);
+                const carMidY = leftWheelY + tCenter * (rightWheelY - leftWheelY);
+                const carAngleRad = Math.atan2(rightWheelY - leftWheelY, rightAxleX - leftAxleX);
+                const carAngleDeg = carAngleRad * (180 / Math.PI);
+
+                // Atualizar silhueta em cm reais (mantendo rodas redondas r = 26 cm)
+                const fx = frontAxleLocalX;
+                const rx = rearAxleLocalX;
+                const hl = carHalfLength;
+                carShadowLine.setAttribute('x1', (-hl).toFixed(1));
+                carShadowLine.setAttribute('x2', hl.toFixed(1));
+                carBodyPath.setAttribute('d',
+                    `M ${(-hl).toFixed(1)},-22 L ${(-hl).toFixed(1)},${(-48 * scaleY).toFixed(1)} ` +
+                    `C ${(-hl).toFixed(1)},${(-62 * scaleY).toFixed(1)} ${(-200 * scaleX).toFixed(1)},${(-68 * scaleY).toFixed(1)} ${(-175 * scaleX).toFixed(1)},${(-72 * scaleY).toFixed(1)} ` +
+                    `L ${(-115 * scaleX).toFixed(1)},${(-78 * scaleY).toFixed(1)} L ${(-55 * scaleX).toFixed(1)},${(-138 * scaleY).toFixed(1)} ` +
+                    `C ${(-42 * scaleX).toFixed(1)},${(-146 * scaleY).toFixed(1)} ${(-20 * scaleX).toFixed(1)},${(-carHeight).toFixed(1)} ${(25 * scaleX).toFixed(1)},${(-carHeight).toFixed(1)} ` +
+                    `L ${(105 * scaleX).toFixed(1)},${(-carHeight).toFixed(1)} C ${(135 * scaleX).toFixed(1)},${(-carHeight).toFixed(1)} ${(158 * scaleX).toFixed(1)},${(-132 * scaleY).toFixed(1)} ${(182 * scaleX).toFixed(1)},${(-92 * scaleY).toFixed(1)} ` +
+                    `L ${(208 * scaleX).toFixed(1)},${(-82 * scaleY).toFixed(1)} C ${(214 * scaleX).toFixed(1)},${(-78 * scaleY).toFixed(1)} ${hl.toFixed(1)},${(-68 * scaleY).toFixed(1)} ${hl.toFixed(1)},${(-52 * scaleY).toFixed(1)} ` +
+                    `L ${hl.toFixed(1)},-20 L ${(rx + 26).toFixed(1)},-16 L ${(rx + 20).toFixed(1)},-32 ` +
+                    `C ${(rx + 13).toFixed(1)},-48 ${(rx - 13).toFixed(1)},-48 ${(rx - 20).toFixed(1)},-32 L ${(rx - 26).toFixed(1)},-16 ` +
+                    `L ${(fx + 26).toFixed(1)},-16 L ${(fx + 20).toFixed(1)},-32 C ${(fx + 13).toFixed(1)},-48 ${(fx - 13).toFixed(1)},-48 ${(fx - 20).toFixed(1)},-32 L ${(fx - 26).toFixed(1)},-16 Z`
+                );
+                carWindowsPath.setAttribute('d',
+                    `M ${(-98 * scaleX).toFixed(1)},${(-80 * scaleY).toFixed(1)} L ${(-48 * scaleX).toFixed(1)},${(-132 * scaleY).toFixed(1)} ` +
+                    `C ${(-38 * scaleX).toFixed(1)},${(-139 * scaleY).toFixed(1)} ${(-18 * scaleX).toFixed(1)},${(-140 * scaleY).toFixed(1)} ${(22 * scaleX).toFixed(1)},${(-140 * scaleY).toFixed(1)} ` +
+                    `L ${(98 * scaleX).toFixed(1)},${(-140 * scaleY).toFixed(1)} C ${(122 * scaleX).toFixed(1)},${(-140 * scaleY).toFixed(1)} ${(142 * scaleX).toFixed(1)},${(-126 * scaleY).toFixed(1)} ${(164 * scaleX).toFixed(1)},${(-90 * scaleY).toFixed(1)} ` +
+                    `L ${(164 * scaleX).toFixed(1)},${(-80 * scaleY).toFixed(1)} Z`
+                );
+                frontWheelOuter.setAttribute('cx', fx.toFixed(1));
+                frontWheelInner.setAttribute('cx', fx.toFixed(1));
+                rearWheelOuter.setAttribute('cx', rx.toFixed(1));
+                rearWheelInner.setAttribute('cx', rx.toFixed(1));
+
+                carGroup.setAttribute('transform', `translate(${carCenterX.toFixed(1)}, ${carMidY.toFixed(1)}) rotate(${carAngleDeg.toFixed(2)})`);
+                carVisual.setAttribute('transform', `scale(${dir}, 1)`);
+                carHeightText.setAttribute('y', (-carHeight * 0.66).toFixed(1));
+                carHeightText.textContent = `${fmtPt(carHeight / 100, 2)} m`;
+                carDimensionsSummary.textContent = `Viatura (${fmtPt(state.carLengthCm / 100, 2)} m × ${fmtPt(carHeight / 100, 2)} m)`;
+
+                // Verificação física aproximada de colisões:
+                // 1) Teto da garagem (x <= 500, y = 75): perfil superior do carro escalado e espelhado consoante o sentido
+                let roofHit = false;
+                let groundScrape = false;
+                let hitX = carCenterX;
+                let hitY = carMidY;
+
+                function getCarTopY(u) {
+                    let baseTop = -85;
+                    if (u < -115) baseTop = -78;
+                    else if (u < -55) baseTop = -78 + ((u + 115) / 60) * (-148 + 78);
+                    else if (u <= 105) baseTop = -148;
+                    else if (u <= 182) baseTop = -148 + ((u - 105) / 77) * (148 - 92);
+                    return baseTop * scaleY;
+                }
+
+                // Verificar vários pontos ao longo do perfil superior do carro se estiverem debaixo da laje (x <= 500)
+                for (let u = -210; u <= 210; u += 15) {
+                    const localX = u * dir * scaleX;
+                    const localY = getCarTopY(u);
+                    const worldX = carCenterX + localX * Math.cos(carAngleRad) - localY * Math.sin(carAngleRad);
+                    const worldY = carMidY + localX * Math.sin(carAngleRad) + localY * Math.cos(carAngleRad);
+
+                    if (worldX <= SVG_X_DOOR + 4 && worldY <= SVG_Y_CEILING + 2) {
+                        roofHit = true;
+                        hitX = worldX;
+                        hitY = SVG_Y_CEILING;
+                        break;
+                    }
+                }
+
+                // 2) Raspar com os para-choques (dianteiro/traseiro), chassis ou lombas sob a viatura
+                const underbodyPoints = [];
+                for (let x = -hl; x <= fx - 26; x += 15) underbodyPoints.push({ x: x * dir, y: -18 });
+                for (let x = fx + 26; x <= rx - 26; x += 15) underbodyPoints.push({ x: x * dir, y: -16 });
+                for (let x = rx + 26; x <= hl; x += 15) underbodyPoints.push({ x: x * dir, y: -18 });
+                for (const pt of underbodyPoints) {
+                    const worldX = carCenterX + pt.x * Math.cos(carAngleRad) - pt.y * Math.sin(carAngleRad);
+                    const worldY = carMidY + pt.x * Math.sin(carAngleRad) + pt.y * Math.cos(carAngleRad);
+                    const groundY = getSurfaceYAtX(worldX, xBottom, yGate);
+
+                    if (worldY > groundY + 1) {
+                        groundScrape = true;
+                        hitX = worldX;
+                        hitY = groundY;
+                        break;
+                    }
+                }
+
+                // Atualizar feedback visual de colisão
+                if (roofHit || groundScrape) {
+                    carBodyPath.setAttribute('fill', '#f43f5e');
+                    carBodyPath.setAttribute('fill-opacity', '0.35');
+                    carBodyPath.setAttribute('stroke', '#e11d48');
+                    carCollisionMarker.style.display = 'block';
+                    carCollisionMarker.setAttribute('transform', `translate(${hitX.toFixed(1)}, ${hitY.toFixed(1)})`);
+
+                    if (roofHit) {
+                        carStatusText.className = 'font-bold text-rose-600';
+                        carStatusText.textContent = 'COLISÃO NO TETO! O tejadilho bate na laje da garagem.';
+                    } else {
+                        carStatusText.className = 'font-bold text-rose-600';
+                        carStatusText.textContent = 'RASPA NO CHÃO! Ângulo demasiado acentuado para o para-choques/chassis.';
+                    }
+                } else {
+                    carBodyPath.setAttribute('fill', '#38bdf8');
+                    carBodyPath.setAttribute('fill-opacity', '0.28');
+                    carBodyPath.setAttribute('stroke', '#0284c7');
+                    carCollisionMarker.style.display = 'none';
+
+                    const margin = clearanceAtDoorCm - carHeight;
+                    if (margin < 15) {
+                        carStatusText.className = 'font-semibold text-amber-700';
+                        carStatusText.textContent = `Passagem crítica: apenas ${fmtPt(margin, 1)} cm de folga ao teto.`;
+                    } else if (slopePct > 22) {
+                        carStatusText.className = 'font-semibold text-amber-700';
+                        carStatusText.textContent = `Folga ao teto de ${fmtPt(margin, 1)} cm (atenção ao declive de ${fmtPt(slopePct, 1)}%).`;
+                    } else {
+                        carStatusText.className = 'font-semibold text-emerald-700';
+                        carStatusText.textContent = `Passagem livre (${fmtPt(margin, 1)} cm de folga ao teto).`;
+                    }
+                }
+            }
+
+            // --- Interação por Arrasto Direto no SVG (Rato e Toque) ---
+            let activeDrag = null; // 'ramp' ou 'car'
+
+            function clientToSvgCoords(clientX, clientY) {
+                const pt = svg.createSVGPoint();
+                pt.x = clientX;
+                pt.y = clientY;
+                const ctm = svg.getScreenCTM();
+                if (!ctm) return { x: 0, y: 0 };
+                return pt.matrixTransform(ctm.inverse());
+            }
+
+            rampHandle.addEventListener('pointerdown', (e) => {
+                e.preventDefault();
+                activeDrag = 'ramp';
+                rampHandle.setPointerCapture(e.pointerId);
+            });
+
+            carLayer.addEventListener('pointerdown', (e) => {
+                e.preventDefault();
+                activeDrag = 'car';
+                carLayer.setPointerCapture(e.pointerId);
+            });
+
+            window.addEventListener('pointermove', (e) => {
+                if (!activeDrag) return;
+                const svgPt = clientToSvgCoords(e.clientX, e.clientY);
+
+                if (activeDrag === 'ramp') {
+                    // Limitar X entre 60 (parede esquerda, c2 = 440cm) e 500 (porta da garagem, c2 = 0cm)
+                    const clampedX = Math.max(SVG_X_MIN_WALL, Math.min(SVG_X_DOOR, svgPt.x));
+                    state.c2Cm = Math.round(SVG_X_DOOR - clampedX);
+                    updateSimulation();
+                } else if (activeDrag === 'car') {
+                    const { minCarX, maxCarX } = getCarXBounds();
+                    const progress = (svgPt.x - minCarX) / (maxCarX - minCarX);
+                    state.carProgress = Math.max(0, Math.min(1, progress));
+                    sliderCarPos.value = Math.round(state.carProgress * 100);
+                    updateCarPositionLabel();
+                    updateSimulation();
+                } else if (activeDrag && activeDrag.type === 'lomba') {
+                    const lomba = state.lombas.find((item) => item.id === activeDrag.id);
+                    if (lomba) {
+                        lomba.xCm = Math.round(Math.max(-200, Math.min(1320, svgPt.x)));
+                        const posInput = lombasList.querySelector(`[data-lomba-pos="${lomba.id}"]`);
+                        const posLabel = lombasList.querySelector(`[data-lomba-pos-label="${lomba.id}"]`);
+                        if (posInput) posInput.value = lomba.xCm;
+                        if (posLabel) posLabel.textContent = formatLombaPos(lomba.xCm);
+                        updateSimulation();
+                    }
+                }
+            });
+
+            window.addEventListener('pointerup', () => {
+                activeDrag = null;
+            });
+
+            // --- Eventos dos Sliders e Botões ---
+            sliderC2.addEventListener('input', (e) => {
+                state.c2Cm = Math.round(parseFloat(e.target.value) * 100);
+                updateSimulation();
+            });
+
+            sliderLTotal.addEventListener('input', (e) => {
+                const lTotalCm = Math.round(parseFloat(e.target.value) * 100);
+                state.c2Cm = Math.max(0, Math.min(740, lTotalCm - EXT_LENGTH_CM));
+                updateSimulation();
+            });
+
+            sliderSidewalk.addEventListener('input', (e) => {
+                state.sidewalkOffsetCm = parseInt(e.target.value, 10);
+                updateSimulation();
+            });
+
+            toggleCar.addEventListener('change', (e) => {
+                state.showCar = e.target.checked;
+                carControls.style.opacity = state.showCar ? '1' : '0.4';
+                carControls.style.pointerEvents = state.showCar ? 'auto' : 'none';
+                updateSimulation();
+            });
+
+            function updateCarPositionLabel() {
+                const pct = Math.round(state.carProgress * 100);
+                if (pct < 30) carPosLabel.textContent = 'Interior da garagem';
+                else if (pct < 58) carPosLabel.textContent = 'A passar na porta';
+                else if (pct < 74) carPosLabel.textContent = 'A subir a rampa';
+                else carPosLabel.textContent = 'No passeio / fora';
+            }
+
+            function setCarDirection(direction) {
+                state.carDirection = direction;
+                const activeClass = 'px-2.5 py-1.5 rounded-lg text-xs font-semibold transition bg-white text-sky-700 shadow-sm border border-sky-200';
+                const inactiveClass = 'px-2.5 py-1.5 rounded-lg text-xs font-medium transition text-slate-600 hover:text-slate-900';
+                btnDirForward.className = direction === 'forward' ? activeClass : inactiveClass;
+                btnDirReverse.className = direction === 'reverse' ? activeClass : inactiveClass;
+                updateSimulation();
+            }
+
+            btnDirForward.addEventListener('click', () => setCarDirection('forward'));
+            btnDirReverse.addEventListener('click', () => setCarDirection('reverse'));
+
+            sliderCarPos.addEventListener('input', (e) => {
+                state.carProgress = parseInt(e.target.value, 10) / 100;
+                updateCarPositionLabel();
+                updateSimulation();
+            });
+
+            function renderLombasList() {
+                lombasList.innerHTML = '';
+                if (state.lombas.length === 0) {
+                    const empty = document.createElement('p');
+                    empty.className = 'text-xs text-slate-400 italic';
+                    empty.textContent = 'Nenhuma lomba adicionada.';
+                    lombasList.appendChild(empty);
+                    return;
+                }
+
+                state.lombas.forEach((l, idx) => {
+                    const card = document.createElement('div');
+                    card.className = 'p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2';
+                    card.innerHTML = `
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-bold text-amber-800">Lomba #${idx + 1}</span>
+                            <button type="button" data-remove-lomba="${l.id}"
+                                class="text-[11px] font-semibold text-rose-600 hover:text-rose-800 px-1.5 py-0.5 rounded hover:bg-rose-50 transition">
+                                Remover
+                            </button>
+                        </div>
+                        <div class="space-y-1">
+                            <div class="flex justify-between text-[11px]">
+                                <span class="text-slate-600">Altura</span>
+                                <span data-lomba-h-label="${l.id}" class="font-mono font-bold text-slate-800">${fmtPt(l.heightCm, 1)} cm</span>
+                            </div>
+                            <input type="range" min="1" max="50" step="0.5" value="${l.heightCm}" data-lomba-h="${l.id}" class="w-full amber-slider" />
+                        </div>
+                        <div class="space-y-1">
+                            <div class="flex justify-between text-[11px]">
+                                <span class="text-slate-600">Largura</span>
+                                <span data-lomba-w-label="${l.id}" class="font-mono font-bold text-slate-800">${l.widthCm} cm</span>
+                            </div>
+                            <input type="range" min="20" max="2000" step="5" value="${l.widthCm}" data-lomba-w="${l.id}" class="w-full amber-slider" />
+                        </div>
+                        <div class="space-y-1">
+                            <div class="flex justify-between text-[11px]">
+                                <span class="text-slate-600">Posição</span>
+                                <span data-lomba-pos-label="${l.id}" class="font-mono font-semibold text-amber-700">${formatLombaPos(l.xCm)}</span>
+                            </div>
+                            <input type="range" min="-200" max="1320" step="1" value="${l.xCm}" data-lomba-pos="${l.id}" class="w-full amber-slider" />
+                        </div>
+                    `;
+                    lombasList.appendChild(card);
+
+                    card.querySelector(`[data-remove-lomba="${l.id}"]`).addEventListener('click', () => {
+                        state.lombas = state.lombas.filter((item) => item.id !== l.id);
+                        renderLombasList();
+                        updateSimulation();
+                    });
+
+                    card.querySelector(`[data-lomba-h="${l.id}"]`).addEventListener('input', (e) => {
+                        l.heightCm = parseFloat(e.target.value);
+                        card.querySelector(`[data-lomba-h-label="${l.id}"]`).textContent = `${fmtPt(l.heightCm, 1)} cm`;
+                        updateSimulation();
+                    });
+
+                    card.querySelector(`[data-lomba-w="${l.id}"]`).addEventListener('input', (e) => {
+                        l.widthCm = parseInt(e.target.value, 10);
+                        card.querySelector(`[data-lomba-w-label="${l.id}"]`).textContent = `${l.widthCm} cm`;
+                        updateSimulation();
+                    });
+
+                    card.querySelector(`[data-lomba-pos="${l.id}"]`).addEventListener('input', (e) => {
+                        l.xCm = parseInt(e.target.value, 10);
+                        card.querySelector(`[data-lomba-pos-label="${l.id}"]`).textContent = formatLombaPos(l.xCm);
+                        updateSimulation();
+                    });
+                });
+            }
+
+            btnAddLomba.addEventListener('click', () => {
+                const defaultX = state.lombas.length === 0 ? 646 : Math.min(860, 500 + (state.lombas.length * 75) % 340);
+                state.lombas.push({
+                    id: state.nextLombaId++,
+                    xCm: defaultX,
+                    heightCm: 5,
+                    widthCm: 50
+                });
+                renderLombasList();
+                updateSimulation();
+            });
+
+            sliderCarLength.addEventListener('input', (e) => {
+                state.carLengthCm = parseInt(e.target.value, 10);
+                labelCarLength.textContent = `${state.carLengthCm} cm`;
+                updateSimulation();
+            });
+
+            sliderCarHeight.addEventListener('input', (e) => {
+                state.carHeightCm = parseFloat(e.target.value);
+                labelCarHeight.textContent = `${fmtPt(state.carHeightCm, 1)} cm`;
+                updateSimulation();
+            });
+
+            sliderFrontOverhang.addEventListener('input', (e) => {
+                state.frontOverhangCm = parseInt(e.target.value, 10);
+                labelFrontOverhang.textContent = `${state.frontOverhangCm} cm`;
+                updateSimulation();
+            });
+
+            sliderRearOverhang.addEventListener('input', (e) => {
+                state.rearOverhangCm = parseInt(e.target.value, 10);
+                labelRearOverhang.textContent = `${state.rearOverhangCm} cm`;
+                updateSimulation();
+            });
+
+            btnReset.addEventListener('click', () => {
+                state.c2Cm = 244;
+                state.sidewalkOffsetCm = 0;
+                state.carProgress = 0.49;
+                state.carLengthCm = 430;
+                state.carHeightCm = 151.4;
+                state.frontOverhangCm = 63;
+                state.rearOverhangCm = 63;
+                state.lombas = [];
+                sliderSidewalk.value = 0;
+                sliderCarPos.value = 49;
+                sliderCarLength.value = 430;
+                sliderCarHeight.value = 151.4;
+                sliderFrontOverhang.value = 63;
+                sliderRearOverhang.value = 63;
+                labelCarLength.textContent = '430 cm';
+                labelCarHeight.textContent = '151,4 cm';
+                labelFrontOverhang.textContent = '63 cm';
+                labelRearOverhang.textContent = '63 cm';
+                renderLombasList();
+                updateCarPositionLabel();
+                setCarDirection('forward');
+            });
+
+            presetBtns.forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    const targetC2Meters = parseFloat(btn.getAttribute('data-c2'));
+                    state.c2Cm = Math.round(targetC2Meters * 100);
+                    state.sidewalkOffsetCm = 0;
+                    sliderSidewalk.value = 0;
+                    updateSimulation();
+                });
+            });
+
+            // Inicializar desenho no arranque
+            renderLombasList();
+            updateCarPositionLabel();
+            updateSimulation();
+        });
+    </script>
+</body>
+
+</html>
